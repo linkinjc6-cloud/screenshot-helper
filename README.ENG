@@ -1,0 +1,67 @@
+# Screenshot Tool
+
+A screenshot plugin for Muse. Muse has no built-in screenshot tool; this fills the gap: capture, crop, edit, then copy back into your chat.
+
+## Features
+
+- Full-screen capture: whole screen or a specific window
+- 3-second delayed capture: switch away / hide windows first
+- Crop: select the region to keep
+- Edit: pen, rectangle, arrow, text, mosaic
+- Undo / redo
+- One-click copy, paste into Muse with Ctrl+V
+- Download PNG
+- Paste (Ctrl+V) or drag in an image to edit
+- If capture is denied, use Win+Shift+S then paste
+
+## Download
+
+1. Open the repo: https://github.com/linkinjc6-cloud/screenshot-helper
+2. Click the green "Code" button
+3. Click "Download ZIP"
+4. Right-click the ZIP → "Extract All" to any folder
+
+Or download a single file: open `index.html` and click the download button.
+
+## Installation
+
+No software installation required. Pick one:
+
+### Option 1: Browser version (use right after download)
+
+1. Download and extract as above
+2. Double-click `index.html` to open it in Chrome / Edge
+3. Bookmark the page for quick access
+4. On first capture, the browser asks which screen/window to share — pick one and click Share/Allow
+
+### Option 2: Muse sidebar version
+
+In Muse, turn `index.html` into a sidebar Space (ask Muse to create a screenshot Space), then open "Screenshot Tool" from the sidebar. No download needed.
+
+### Option 3: Windows hotkey version
+
+1. Download `screenshot.ps1`
+2. Right-click → Run with PowerShell, keep the window open
+3. Ctrl+Shift+S for full screen, Ctrl+Shift+A for region capture
+4. The image is copied to the clipboard and opened in Paint; also saved to Pictures\Screenshots
+
+## Usage
+
+1. Open the screenshot tool
+2. Click full-screen or delayed capture, choose screen/window
+3. Crop, annotate, or mosaic as needed
+4. Click "Copy image"
+5. Back in Muse, press Ctrl+V to paste and send
+
+## FAQ
+
+- Capture does nothing / is denied: allow screen sharing in the browser, or capture with Win+Shift+S and paste into the tool with Ctrl+V.
+- Paste fails: make sure you clicked "Copy image", then Ctrl+V in the chat box.
+
+## Why
+
+Muse can read window text but cannot see protected windows like terminals. Screenshot-and-paste is the simplest workaround.
+
+## License
+
+MIT
