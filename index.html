@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>截屏工具</title>
+<style>
+  :root{
+    --bg:#eef0f3; --panel:#ffffff; --panel2:#f6f7f9; --ink:#171a1f; --muted:#66707d;
+    --line:#d9dee6; --accent:#e63b2e; --accent-ink:#fff; --accent2:#1457d9;
+    --stage:#dfe3e9; --shadow:0 10px 30px rgba(20,28,45,.12);
+    --ok:#137a43;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14161a; --panel:#1e2127; --panel2:#262a32; --ink:#f2f4f7; --muted:#9aa4b2;
+      --line:#333945; --accent:#ff5142; --accent2:#5b8cff; --stage:#0e1013;
+      --shadow:0 10px 30px rgba(0,0,0,.45); --ok:#4cc38a;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button{font:inherit; cursor:pointer; min-height:42px}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  .wrap{max-width:1180px;margin:0 auto;padding:14px 14px 28px}
+
+  /* ---- capture bar ---- */
+  .capture-bar{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:12px;box-shadow:var(--shadow);
+  }
+  .big-btn{
+    flex:1 1 180px;border:0;border-radius:12px;padding:10px 14px;text-align:left;
+    display:flex;flex-direction:column;gap:2px;min-height:64px;justify-content:center;
+  }
+  .big-btn b{font-size:17px;line-height:1.2}
+  .big-btn span{font-size:12.5px;opacity:.85;line-height:1.35}
+  .big-btn.primary{background:var(--accent);color:var(--accent-ink)}
+  .big-btn.secondary{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+  .big-btn.secondary span{color:var(--muted);opacity:1}
+  .big-btn:active{transform:translateY(1px)}
+  .kbd{font-family:ui-monospace,Consolas,monospace;font-size:11px;border:1px solid currentColor;
+    border-bottom-width:2px;border-radius:5px;padding:0 5px;white-space:nowrap}
+
+  /* ---- toolbar ---- */
+  .toolbar{
+    display:none;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;
+  }
+  .toolbar.show{display:flex}
+  .tool-group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .tool-group + .tool-group{border-left:1px solid var(--line);padding-left:10px}
+  @media (max-width:640px){.tool-group + .tool-group{border-left:0;padding-left:0}}
+  .tool{
+    border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:10px;padding:7px 12px;font-size:14px;min-height:40px;
+  }
+  .tool.active{background:var(--accent2);border-color:var(--accent2);color:#fff;font-weight:700}
+  .swatch{width:30px;height:30px;min-height:30px;border-radius:50%;border:2px solid var(--line);padding:0}
+  .swatch.active{outline:3px solid var(--accent2);outline-offset:1px}
+  .width-wrap{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+  input[type=range]{width:90px;accent-color:var(--accent2);min-height:32px}
+
+  /* ---- stage ---- */
+  .stage{
+    margin-top:12px;background:var(--stage);border:1px solid var(--line);border-radius:16px;
+    min-height:340px;display:flex;align-items:center;justify-content:center;
+    padding:16px;position:relative;overflow:hidden;
+  }
+  .stage.dragging{outline:3px dashed var(--accent2);outline-offset:-8px}
+  .empty{text-align:center;max-width:560px;padding:18px 8px}
+  .empty .lens{
+    width:74px;height:74px;margin:0 auto 14px;border-radius:20px;background:var(--panel);
+    border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+    font-size:36px;box-shadow:var(--shadow);
+  }
+  .empty h2{margin:0 0 8px;font-size:20px}
+  .empty p{margin:0 0 6px;color:var(--muted);line-height:1.65;font-size:14.5px}
+  .steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .step{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:8px 12px;font-size:13px}
+  .step b{color:var(--accent)}
+  .canvas-holder{position:relative;line-height:0;max-width:100%;box-shadow:var(--shadow);display:none}
+  .canvas-holder.show{display:block}
+  canvas#main{max-width:100%;height:auto;display:block;background:#fff;touch-action:none}
+  canvas#overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+
+  .countdown{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(10,12,16,.55);color:#fff;z-index:5;text-align:center;
+  }
+  .countdown.show{display:flex}
+  .countdown .num{font-size:110px;font-weight:800;line-height:1}
+  .countdown p{margin:10px 0 0;font-size:16px}
+
+  /* ---- action bar ---- */
+  .actions{display:none;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  .actions.show{display:flex}
+  .act{border-radius:12px;padding:10px 18px;font-size:15.5px;font-weight:700;border:1px solid var(--line);
+    background:var(--panel);color:var(--ink);min-height:48px}
+  .act.copy{background:var(--accent);border-color:var(--accent);color:#fff;flex:1 1 200px}
+  .act:active{transform:translateY(1px)}
+  .meta{font-size:13px;color:var(--muted);margin-left:auto}
+
+  .crop-confirm{display:none;gap:8px;align-items:center;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:12px;flex-wrap:wrap}
+  .crop-confirm.show{display:flex}
+  .crop-confirm span{font-size:14px}
+  .crop-confirm button{border-radius:9px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);padding:7px 14px;font-size:14px}
+  .crop-confirm button.go{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+
+  /* ---- history / help ---- */
+  .history{display:none;margin-top:16px}
+  .history.show{display:block}
+  .history h3{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:600}
+  .thumbs{display:flex;gap:10px;flex-wrap:wrap}
+  .thumb{border:2px solid var(--line);border-radius:10px;padding:0;overflow:hidden;background:var(--panel);
+    width:132px;height:84px;min-height:84px}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb.active{border-color:var(--accent2)}
+  .help{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .help h3{margin:0 0 8px;font-size:15px}
+  .help ul{margin:0;padding-left:19px;color:var(--muted);font-size:13.5px;line-height:1.75}
+  .help b{color:var(--ink)}
+
+  .toast{
+    position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);background:#171a1f;color:#fff;border-radius:12px;
+    padding:12px 18px;font-size:14.5px;box-shadow:0 12px 32px rgba(0,0,0,.35);
+    opacity:0;pointer-events:none;transition:.22s;z-index:50;max-width:min(92vw,520px);text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .text-dialog{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(10,12,16,.5);z-index:60;padding:16px;
+  }
+  .text-dialog.show{display:flex}
+  .text-card{background:var(--panel);color:var(--ink);border-radius:16px;padding:18px;width:min(420px,100%);
+    box-shadow:var(--shadow)}
+  .text-card h3{margin:0 0 12px;font-size:16px}
+  .text-card input{width:100%;font:inherit;font-size:16px;padding:11px 12px;border-radius:10px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--ink);min-height:46px}
+  .text-card .row{display:flex;gap:8px;margin-top:14px}
+  .text-card button{flex:1;border-radius:10px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);padding:10px;font-size:15px}
+  .text-card button.go{background:var(--accent2);border-color:var(--accent2);color:#fff;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="capture-bar">
+    <button class="big-btn primary" id="btnCapture">
+      <b>📸 全屏截屏</b>
+      <span>弹出选择框，选「整个屏幕」或某个窗口 <span class="kbd">Ctrl+Shift+S</span></span>
+    </button>
+    <button class="big-btn secondary" id="btnDelay">
+      <b>⏱ 延迟 3 秒截屏</b>
+      <span>选好屏幕后倒数 3 秒，这段时间切到要截的画面、或把本窗口藏起来</span>
+    </button>
+    <button class="big-btn secondary" id="btnOpen">
+      <b>🖼 打开图片编辑</b>
+      <span>也可以直接 <span class="kbd">Ctrl+V</span> 粘贴图片，或把图片拖进来</span>
+    </button>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+  </div>
+
+  <div class="toolbar" id="toolbar">
+    <div class="tool-group" id="tools">
+      <button class="tool" data-tool="crop">✂️ 裁剪</button>
+      <button class="tool active" data-tool="pen">✏️ 画笔</button>
+      <button class="tool" data-tool="rect">▭ 方框</button>
+      <button class="tool" data-tool="arrow">↗ 箭头</button>
+      <button class="tool" data-tool="text">T 文字</button>
+      <button class="tool" data-tool="mosaic">▦ 马赛克</button>
+    </div>
+    <div class="tool-group" id="colors">
+      <button class="swatch active" data-color="#e63b2e" style="background:#e63b2e" aria-label="红色"></button>
+      <button class="swatch" data-color="#1457d9" style="background:#1457d9" aria-label="蓝色"></button>
+      <button class="swatch" data-color="#f5b301" style="background:#f5b301" aria-label="黄色"></button>
+      <button class="swatch" data-color="#137a43" style="background:#137a43" aria-label="绿色"></button>
+      <button class="swatch" data-color="#111111" style="background:#111111" aria-label="黑色"></button>
+      <button class="swatch" data-color="#ffffff" style="background:#ffffff" aria-label="白色"></button>
+    </div>
+    <div class="tool-group">
+      <label class="width-wrap">粗细 <input type="range" id="width" min="2" max="24" value="5"></label>
+      <button class="tool" id="btnUndo">↩ 撤销</button>
+      <button class="tool" id="btnRedo">↪ 重做</button>
+    </div>
+  </div>
+
+  <div class="crop-confirm" id="cropConfirm">
+    <span id="cropInfo">已框选区域</span>
+    <button class="go" id="btnCropGo">确认裁剪</button>
+    <button id="btnCropCancel">取消</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="empty" id="empty">
+      <div class="lens">📸</div>
+      <h2>点上面「全屏截屏」开始</h2>
+      <p>系统会弹出选择框，选整个屏幕或某个窗口，截完直接在这里裁剪、画框、打马赛克，<br>然后一键复制，回 Muse 对话里 <b>Ctrl+V</b> 就能发给我。</p>
+      <div class="steps">
+        <span class="step"><b>1</b> 截屏</span>
+        <span class="step"><b>2</b> 裁剪 / 标注</span>
+        <span class="step"><b>3</b> 复制图片</span>
+        <span class="step"><b>4</b> 对话里 Ctrl+V</span>
+      </div>
+    </div>
+    <div class="canvas-holder" id="holder">
+      <canvas id="main"></canvas>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="countdown" id="countdown">
+      <div><div class="num" id="countNum">3</div><p>现在切到要截的画面…</p></div>
+    </div>
+  </div>
+
+  <div class="actions" id="actions">
+    <button class="act copy" id="btnCopy">📋 复制图片（去对话里 Ctrl+V）</button>
+    <button class="act" id="btnDownload">⬇ 下载 PNG</button>
+    <button class="act" id="btnAgain">↻ 重新截屏</button>
+    <span class="meta" id="meta"></span>
+  </div>
+
+  <div class="history" id="history">
+    <h3>本次截过的图（点一张切回去）</h3>
+    <div class="thumbs" id="thumbs"></div>
+  </div>
+
+  <div class="help">
+    <h3>用法说明</h3>
+    <ul>
+      <li><b>全屏截屏：</b>点按钮后在系统弹窗里选「整个屏幕」或某个窗口，再点「分享」，画面就截下来了。</li>
+      <li><b>不想把这个工具截进去：</b>用「延迟 3 秒截屏」，选好屏幕后立刻切到别的窗口或最小化，倒数结束自动截。</li>
+      <li><b>只截一部分：</b>截完选「✂️ 裁剪」，在图上拖出框，点「确认裁剪」。</li>
+      <li><b>标注：</b>画笔、方框、箭头、文字；不想让我看到的内容用「▦ 马赛克」涂掉。画错了点撤销，或按 <span class="kbd">Ctrl+Z</span>。</li>
+      <li><b>发给我：</b>点「复制图片」，回到 Muse 对话框按 <span class="kbd">Ctrl+V</span>，图片就贴上了。</li>
+      <li><b>截屏按钮没反应 / 被拒绝：</b>先用系统截屏（<span class="kbd">Win+Shift+S</span> 框选），然后回到这里按 <span class="kbd">Ctrl+V</span> 粘贴进来，照样能裁剪标注。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="text-dialog" id="textDialog">
+  <div class="text-card">
+    <h3>输入文字</h3>
+    <input id="textInput" type="text" placeholder="要写在图上的话">
+    <div class="row">
+      <button id="textCancel">取消</button>
+      <button class="go" id="textOk">写上去</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var stage=document.getElementById('stage'),
+      empty=document.getElementById('empty'),
+      holder=document.getElementById('holder'),
+      main=document.getElementById('main'),
+      overlay=document.getElementById('overlay'),
+      toolbar=document.getElementById('toolbar'),
+      actions=document.getElementById('actions'),
+      meta=document.getElementById('meta'),
+      toastEl=document.getElementById('toast'),
+      cropConfirm=document.getElementById('cropConfirm'),
+      cropInfo=document.getElementById('cropInfo'),
+      historyEl=document.getElementById('history'),
+      thumbs=document.getElementById('thumbs'),
+      countdown=document.getElementById('countdown'),
+      countNum=document.getElementById('countNum');
+  var ctx=main.getContext('2d'), octx=overlay.getContext('2d');
+
+  var tool='pen', color='#e63b2e', lineWidth=5;
+  var hasImage=false, drawing=false, start=null, last=null, cropRect=null, textPos=null;
+  var undoStack=[], redoStack=[], history=[];
+
+  var toastTimer=null;
+  function toast(msg){
+    toastEl.textContent=msg; toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){toastEl.classList.remove('show');},3400);
+  }
+
+  function snapshot(){
+    var c=document.createElement('canvas'); c.width=main.width; c.height=main.height;
+    c.getContext('2d').drawImage(main,0,0); return c;
+  }
+  function pushUndo(){
+    undoStack.push(snapshot());
+    if(undoStack.length>30) undoStack.shift();
+    redoStack.length=0; syncUndo();
+  }
+  function syncUndo(){
+    document.getElementById('btnUndo').disabled=!undoStack.length;
+    document.getElementById('btnRedo').disabled=!redoStack.length;
+  }
+  function restore(c){
+    main.width=c.width; main.height=c.height;
+    overlay.width=c.width; overlay.height=c.height;
+    ctx.drawImage(c,0,0); updateMeta();
+  }
+  function updateMeta(){
+    if(hasImage) meta.textContent=main.width+' × '+main.height+' px';
+  }
+
+  function setImage(source,w,h,addHistory){
+    main.width=w; main.height=h; overlay.width=w; overlay.height=h;
+    ctx.drawImage(source,0,0,w,h);
+    hasImage=true; undoStack.length=0; redoStack.length=0; syncUndo();
+    hideCrop();
+    empty.style.display='none'; holder.classList.add('show');
+    toolbar.classList.add('show'); actions.classList.add('show');
+    updateMeta();
+    if(addHistory){
+      history.unshift(main.toDataURL('image/png'));
+      if(history.length>8) history.pop();
+      renderHistory(0);
+    }
+  }
+  function renderHistory(activeIdx){
+    thumbs.innerHTML='';
+    historyEl.classList.toggle('show',history.length>1);
+    history.forEach(function(url,i){
+      var b=document.createElement('button');
+      b.className='thumb'+(i===activeIdx?' active':'');
+      var img=document.createElement('img'); img.src=url; img.alt='截图 '+(i+1);
+      b.appendChild(img);
+      b.addEventListener('click',function(){
+        var im=new Image();
+        im.onload=function(){ setImage(im,im.naturalWidth,im.naturalHeight,false); renderHistory(i); };
+        im.src=url;
+      });
+      thumbs.appendChild(b);
+    });
+  }
+
+  /* ---------- capture ---------- */
+  function capture(delaySec){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){
+      toast('这个窗口不支持直接截屏。先按 Win+Shift+S 框选，再回来 Ctrl+V 粘贴。');
+      return;
+    }
+    navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false})
+      .then(function(stream){
+        var video=document.createElement('video');
+        video.srcObject=stream; video.muted=true;
+        return video.play().then(function(){
+          function grab(){
+            var w=video.videoWidth, h=video.videoHeight;
+            if(!w||!h){ cleanup(); toast('没截到画面，再试一次。'); return; }
+            var c=document.createElement('canvas'); c.width=w; c.height=h;
+            c.getContext('2d').drawImage(video,0,0,w,h);
+            cleanup();
+            setImage(c,w,h,true);
+            toast('截好了。裁剪标注完，点「复制图片」发给我。');
+          }
+          function cleanup(){
+            countdown.classList.remove('show');
+            stream.getTracks().forEach(function(t){t.stop();});
+          }
+          if(delaySec>0){
+            var n=delaySec;
+            countNum.textContent=n; countdown.classList.add('show');
+            var iv=setInterval(function(){
+              n--;
+              if(n<=0){ clearInterval(iv); setTimeout(grab,120); }
+              else countNum.textContent=n;
+            },1000);
+          }else{
+            setTimeout(grab,350);
+          }
+        });
+      })
+      .catch(function(err){
+        if(err && (err.name==='NotAllowedError'||err.name==='AbortError')){
+          toast('你取消了，或者系统没给权限。也可以 Win+Shift+S 截完回来 Ctrl+V 粘贴。');
+        }else{
+          toast('截屏失败：'+(err&&err.message?err.message:err)+'。可用 Win+Shift+S 后 Ctrl+V 粘贴。');
+        }
+      });
+  }
+  document.getElementById('btnCapture').addEventListener('click',function(){capture(0);});
+  document.getElementById('btnDelay').addEventListener('click',function(){capture(3);});
+  document.getElementById('btnAgain').addEventListener('click',function(){capture(0);});
+
+  /* ---------- open / paste / drop ---------- */
+  var fileInput=document.getElementById('fileInput');
+  document.getElementById('btnOpen').addEventListener('click',function(){fileInput.click();});
+  fileInput.addEventListener('change',function(){
+    if(fileInput.files[0]) loadFile(fileInput.files[0]);
+    fileInput.value='';
+  });
+  function loadFile(file){
+    if(!file || file.type.indexOf('image/')!==0){ toast('这不是图片文件。'); return; }
+    var url=URL.createObjectURL(file), img=new Image();
+    img.onload=function(){ setImage(img,img.naturalWidth,img.naturalHeight,true); URL.revokeObjectURL(url); };
+    img.onerror=function(){ toast('图片打不开。'); URL.revokeObjectURL(url); };
+    img.src=url;
+  }
+  document.addEventListener('paste',function(e){
+    var items=(e.clipboardData||{}).items||[];
+    for(var i=0;i<items.length;i++){
+      if(items[i].type.indexOf('image/')===0){
+        loadFile(items[i].getAsFile());
+        toast('图片贴进来了，可以开始标注。');
+        e.preventDefault(); return;
+      }
+    }
+  });
+  ['dragenter','dragover'].forEach(function(ev){
+    stage.addEventListener(ev,function(e){e.preventDefault();stage.classList.add('dragging');});
+  });
+  ['dragleave','drop'].forEach(function(ev){
+    stage.addEventListener(ev,function(e){e.preventDefault();stage.classList.remove('dragging');});
+  });
+  stage.addEventListener('drop',function(e){
+    var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+    if(f) loadFile(f);
+  });
+
+  /* ---------- tools ---------- */
+  document.getElementById('tools').addEventListener('click',function(e){
+    var b=e.target.closest('[data-tool]'); if(!b) return;
+    tool=b.getAttribute('data-tool');
+    this.querySelectorAll('.tool').forEach(function(t){t.classList.toggle('active',t===b);});
+    if(tool!=='crop') hideCrop();
+    clearOverlay();
+  });
+  document.getElementById('colors').addEventListener('click',function(e){
+    var b=e.target.closest('[data-color]'); if(!b) return;
+    color=b.getAttribute('data-color');
+    this.querySelectorAll('.swatch').forEach(function(s){s.classList.toggle('active',s===b);});
+  });
+  document.getElementById('width').addEventListener('input',function(){lineWidth=+this.value;});
+
+  function pos(e){
+    var r=main.getBoundingClientRect();
+    return {
+      x:(e.clientX-r.left)*main.width/r.width,
+      y:(e.clientY-r.top)*main.height/r.height
+    };
+  }
+  function clearOverlay(){ octx.clearRect(0,0,overlay.width,overlay.height); }
+  function scaleW(){ return Math.max(1,lineWidth*main.width/Math.max(1,main.getBoundingClientRect().width)); }
+
+  function drawArrow(c,x1,y1,x2,y2,w){
+    var ang=Math.atan2(y2-y1,x2-x1), head=Math.max(14,w*4);
+    c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke();
+    c.beginPath();
+    c.moveTo(x2,y2);
+    c.lineTo(x2-head*Math.cos(ang-Math.PI/6),y2-head*Math.sin(ang-Math.PI/6));
+    c.lineTo(x2-head*Math.cos(ang+Math.PI/6),y2-head*Math.sin(ang+Math.PI/6));
+    c.closePath(); c.fill();
+  }
+  function mosaicAt(p){
+    var block=Math.max(10,Math.round(scaleW()*3));
+    var r=scaleW()*2.2;
+    for(var gx=Math.floor((p.x-r)/block)*block; gx<p.x+r; gx+=block){
+      for(var gy=Math.floor((p.y-r)/block)*block; gy<p.y+r; gy+=block){
+        if(gx<0||gy<0||gx>=main.width||gy>=main.height) continue;
+        var px=ctx.getImageData(Math.min(main.width-1,gx+block/2|0),Math.min(main.height-1,gy+block/2|0),1,1).data;
+        ctx.fillStyle='rgb('+px[0]+','+px[1]+','+px[2]+')';
+        ctx.fillRect(gx,gy,block,block);
+      }
+    }
+  }
+
+  overlay.addEventListener('pointerdown',function(e){
+    if(!hasImage) return;
+    e.preventDefault();
+    overlay.setPointerCapture(e.pointerId);
+    var p=pos(e); start=p; last=p;
+    if(tool==='text'){
+      textPos=p;
+      var dlg=document.getElementById('textDialog');
+      dlg.classList.add('show');
+      var inp=document.getElementById('textInput'); inp.value='';
+      setTimeout(function(){inp.focus();},30);
+      return;
+    }
+    drawing=true;
+    if(tool==='pen'||tool==='mosaic'){
+      pushUndo();
+      if(tool==='pen'){
+        ctx.strokeStyle=color; ctx.lineWidth=scaleW();
+        ctx.lineCap='round'; ctx.lineJoin='round';
+        ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+0.1,p.y+0.1); ctx.stroke();
+      }else mosaicAt(p);
+    }
+    if(tool==='crop') hideCrop();
+  });
+
+  overlay.addEventListener('pointermove',function(e){
+    if(!drawing||!hasImage) return;
+    var p=pos(e), w=scaleW();
+    if(tool==='pen'){
+      ctx.strokeStyle=color; ctx.lineWidth=w; ctx.lineCap='round'; ctx.lineJoin='round';
+      ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+    }else if(tool==='mosaic'){
+      mosaicAt(p);
+    }else{
+      clearOverlay();
+      octx.strokeStyle= tool==='crop' ? '#1457d9' : color;
+      octx.fillStyle=color; octx.lineWidth= tool==='crop' ? Math.max(2,w/2) : w;
+      octx.lineCap='round'; octx.lineJoin='round';
+      var x=Math.min(start.x,p.x), y=Math.min(start.y,p.y),
+          rw=Math.abs(p.x-start.x), rh=Math.abs(p.y-start.y);
+      if(tool==='rect') octx.strokeRect(x,y,rw,rh);
+      else if(tool==='arrow') drawArrow(octx,start.x,start.y,p.x,p.y,w);
+      else if(tool==='crop'){
+        octx.fillStyle='rgba(10,14,22,.45)';
+        octx.fillRect(0,0,overlay.width,y);
+        octx.fillRect(0,y+rh,overlay.width,overlay.height-y-rh);
+        octx.fillRect(0,y,x,rh);
+        octx.fillRect(x+rw,y,overlay.width-x-rw,rh);
+        octx.setLineDash([10,7]); octx.strokeRect(x,y,rw,rh); octx.setLineDash([]);
+      }
+    }
+    last=p;
+  });
+
+  overlay.addEventListener('pointerup',function(e){
+    if(!drawing) return;
+    drawing=false;
+    var p=pos(e), w=scaleW();
+    var x=Math.min(start.x,p.x), y=Math.min(start.y,p.y),
+        rw=Math.abs(p.x-start.x), rh=Math.abs(p.y-start.y);
+    if(tool==='rect'&&rw>3&&rh>3){
+      pushUndo(); ctx.strokeStyle=color; ctx.lineWidth=w; ctx.strokeRect(x,y,rw,rh); clearOverlay();
+    }else if(tool==='arrow'&&(rw>3||rh>3)){
+      pushUndo(); ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=w;
+      ctx.lineCap='round'; drawArrow(ctx,start.x,start.y,p.x,p.y,w); clearOverlay();
+    }else if(tool==='crop'){
+      if(rw>12&&rh>12){
+        cropRect={x:Math.round(x),y:Math.round(y),w:Math.round(rw),h:Math.round(rh)};
+        cropInfo.textContent='框选了 '+cropRect.w+' × '+cropRect.h+' px，确认后只保留这一块';
+        cropConfirm.classList.add('show');
+      }else{ clearOverlay(); toast('框太小了，拖大一点。'); }
+    }
+    start=null;
+  });
+
+  function hideCrop(){ cropRect=null; cropConfirm.classList.remove('show'); }
+  document.getElementById('btnCropCancel').addEventListener('click',function(){hideCrop();clearOverlay();});
+  document.getElementById('btnCropGo').addEventListener('click',function(){
+    if(!cropRect) return;
+    pushUndo();
+    var c=document.createElement('canvas'); c.width=cropRect.w; c.height=cropRect.h;
+    c.getContext('2d').drawImage(main,cropRect.x,cropRect.y,cropRect.w,cropRect.h,0,0,cropRect.w,cropRect.h);
+    main.width=c.width; main.height=c.height; overlay.width=c.width; overlay.height=c.height;
+    ctx.drawImage(c,0,0); clearOverlay(); hideCrop(); updateMeta();
+    toast('裁好了。');
+  });
+
+  /* text */
+  function closeText(){ document.getElementById('textDialog').classList.remove('show'); }
+  document.getElementById('textCancel').addEventListener('click',closeText);
+  function commitText(){
+    var v=document.getElementById('textInput').value.trim();
+    closeText();
+    if(!v||!textPos) return;
+    pushUndo();
+    var size=Math.max(18,scaleW()*6);
+    ctx.font='bold '+size+'px "Microsoft YaHei","PingFang SC",sans-serif';
+    ctx.lineWidth=Math.max(3,size/7); ctx.strokeStyle='rgba(255,255,255,.9)';
+    ctx.strokeText(v,textPos.x,textPos.y);
+    ctx.fillStyle=color; ctx.fillText(v,textPos.x,textPos.y);
+  }
+  document.getElementById('textOk').addEventListener('click',commitText);
+  document.getElementById('textInput').addEventListener('keydown',function(e){
+    if(e.key==='Enter') commitText();
+    if(e.key==='Escape') closeText();
+  });
+
+  /* undo / redo */
+  function undo(){
+    if(!undoStack.length) return;
+    redoStack.push(snapshot()); restore(undoStack.pop()); clearOverlay(); hideCrop(); syncUndo();
+  }
+  function redo(){
+    if(!redoStack.length) return;
+    undoStack.push(snapshot()); restore(redoStack.pop()); clearOverlay(); hideCrop(); syncUndo();
+  }
+  document.getElementById('btnUndo').addEventListener('click',undo);
+  document.getElementById('btnRedo').addEventListener('click',redo);
+
+  document.addEventListener('keydown',function(e){
+    var tag=(e.target&&e.target.tagName)||'';
+    if(tag==='INPUT'||tag==='TEXTAREA') return;
+    if((e.ctrlKey||e.metaKey)&&e.shiftKey&&(e.key==='S'||e.key==='s')){
+      e.preventDefault(); capture(0);
+    }else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
+      e.preventDefault(); e.shiftKey?redo():undo();
+    }
+  });
+
+  /* ---------- export ---------- */
+  function stamp(){
+    var d=new Date(), p=function(n){return (n<10?'0':'')+n;};
+    return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
+  }
+  document.getElementById('btnDownload').addEventListener('click',function(){
+    if(!hasImage) return;
+    main.toBlob(function(blob){
+      var a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='截屏-'+stamp()+'.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+      toast('已下载 PNG。');
+    },'image/png');
+  });
+  document.getElementById('btnCopy').addEventListener('click',function(){
+    if(!hasImage) return;
+    if(!navigator.clipboard || !window.ClipboardItem){
+      toast('这个窗口不让直接复制，点「下载 PNG」再发也行。'); return;
+    }
+    main.toBlob(function(blob){
+      navigator.clipboard.write([new ClipboardItem({'image/png':blob})])
+        .then(function(){ toast('复制好了！回 Muse 对话框按 Ctrl+V 就能发给我。'); })
+        .catch(function(){ toast('复制被拦了，点「下载 PNG」再发也行。'); });
+    },'image/png');
+  });
+
+  syncUndo();
+})();
+</script>
+</body>
+</html>
