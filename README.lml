@@ -1,0 +1,50 @@
+# Screenshot Tool
+
+A screenshot plugin for Muse. Muse has no built-in screenshot tool; this fills the gap: capture, crop, edit, then copy back into your chat.
+
+## Features
+
+- Full-screen capture: whole screen or a specific window
+- 3-second delayed capture: switch away / hide windows first
+- Crop: select the region to keep
+- Edit: pen, rectangle, arrow, text, mosaic
+- Undo / redo
+- One-click copy, paste into Muse with Ctrl+V
+- Download PNG
+- Paste (Ctrl+V) or drag in an image to edit
+- If capture is denied, use Win+Shift+S then paste
+
+## Installation
+
+### Option 1: In the Muse sidebar (recommended)
+
+The plugin lives as a Space in the Muse sidebar. Open "Screenshot Tool" and use it — no installation needed.
+
+### Option 2: In a browser
+
+1. Download `index.html` from this repo
+2. Open it in Chrome / Edge
+3. Click "Full-screen capture" and allow screen/window sharing when prompted
+
+### Option 3: Windows hotkey version
+
+1. Download `screenshot.ps1`
+2. Right-click → Run with PowerShell
+3. Ctrl+Shift+S for full screen, Ctrl+Shift+A for region capture
+4. The image is copied automatically and opened in Paint for editing
+
+## Usage
+
+1. Open the screenshot tool
+2. Click full-screen or delayed capture, choose screen/window
+3. Crop, annotate, or mosaic as needed
+4. Click "Copy image"
+5. Back in Muse, press Ctrl+V to paste and send
+
+## Why
+
+Muse can read window text but cannot see protected windows like terminals. Screenshot-and-paste is the simplest workaround.
+
+## License
+
+MIT
